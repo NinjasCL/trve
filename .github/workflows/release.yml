@@ -1,6 +1,7 @@
-# Release manual: sube el MINOR, resetea el patch a 0, genera el changelog
-# con los commits desde el último release y publica el release de GitHub
-# (GitHub genera automáticamente los archivos fuente del release).
+# Release manual: genera el changelog desde el último release, publica el
+# release de GitHub (con tag sobre el commit actual; GitHub genera
+# automáticamente los archivos fuente) y luego sube el MINOR en VERSION,
+# resetea el patch a 0, commitea y pushea.
 #
 # Se dispara a mano: GitHub → Actions → "release" → Run workflow.
 name: release
@@ -36,19 +37,6 @@ jobs:
           echo "anterior=$V" >> "$GITHUB_OUTPUT"
           echo "Release: $V → $NEW"
 
-      - name: Actualizar VERSION y commitear (resetea el patch)
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          echo "$VERSION" > VERSION
-          # Identidad y correo del autor del último commit.
-          git config user.name "$(git log -1 --format='%an')"
-          git config user.email "$(git log -1 --format='%ae')"
-          git add VERSION
-          git commit -m "chore(version): release v$VERSION (minor +1, patch a 0)"
-          git push
-          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-
       - name: Changelog (commits desde el último release)
         env:
           NOTAS: ${{ inputs.notas }}
@@ -77,8 +65,21 @@ jobs:
       - name: Crear tag y release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          gh release create "v${{ steps.ver.outputs.version }}" \
-            --title "v${{ steps.ver.outputs.version }}" \
-            --target "$SHA" \
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --target "$GITHUB_SHA" \
             --notes-file RELEASE_NOTES.md
+
+      - name: Actualizar VERSION y commitear (resetea el patch)
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          echo "$VERSION" > VERSION
+          # Identidad y correo del autor del último commit.
+          git config user.name "$(git log -1 --format='%an')"
+          git config user.email "$(git log -1 --format='%ae')"
+          git add VERSION
+          git commit -m "chore(version): release v$VERSION (minor +1, patch a 0)"
+          git push
